@@ -39,7 +39,7 @@ import json
 import sys
 
 # --- published window boundaries (kit cut.json + RULES.txt) ---
-RACE_DAY_START_MS = 1795996800000  # 2026-11-30T00:00:00Z; race bars are 30 Nov
+DEV_START_MS = 1795878000000       # 2026-11-28T15:00:00Z (dev window start)
 DEV_END_MS = 1795964400000         # 2026-11-29T15:00:00Z (dev window end)
 RACE_END_MS = 1796066100000        # 2026-11-30T19:15:00Z (race window end)
 
@@ -53,7 +53,7 @@ CORE_HOLD_BARS = 90
 CORE_COOLDOWN_BARS = 3
 
 # --- pace leg (race window only) ---
-PACE_START_BAR = 150
+PACE_START_BAR = 100
 PACE_TARGET_TRADES = 22
 PACE_MAX_OPEN = 2
 PACE_SIZE_UNITS = 100_000_000  # $100, the minimum notional
@@ -250,12 +250,16 @@ class Bot:
             if bar is not None:
                 if self.phase is None:
                     t = int(bar["t"])
-                    if t >= RACE_DAY_START_MS:
-                        self.phase = "race"
-                        self.window_end_ms = RACE_END_MS
-                    else:
+                    # Dev mode only inside the published dev window; any
+                    # other date defaults to race mode, so an unrecognised
+                    # window still paces to the guardrail instead of
+                    # silently trading 1-2 times.
+                    if DEV_START_MS <= t < DEV_END_MS:
                         self.phase = "dev"
                         self.window_end_ms = DEV_END_MS
+                    else:
+                        self.phase = "race"
+                        self.window_end_ms = RACE_END_MS
                 self.closes.append(int(bar["c"]))
                 self.bar_no += 1
                 last_bar = int(bar["t"]) >= self.window_end_ms
